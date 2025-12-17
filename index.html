@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>MBTIキッズ診断（子ども向け）</title>
+
+<!-- jsPDF for simple PDF export -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  :root{
+    --bg:#fbf8f6;
+    --card:#ffffff;
+    --accent:#ffd9c7;
+    --text:#334;
+    --muted:#7a7a7a;
+    --btn:#ffd7c7;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: "Hiragino Kaku Gothic ProN","Helvetica Neue",Arial,"Yu Gothic",sans-serif;
+    background:var(--bg);
+    color:var(--text);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    max-width:760px;
+    margin:18px auto;
+    padding:16px;
+  }
+  header{
+    text-align:center;
+    margin-bottom:12px;
+  }
+  header h1{
+    margin:0;
+    font-size:22px;
+    color:#6b5b57;
+  }
+  header p{
+    margin:6px 0 0 0;
+    color:var(--muted);
+  }
+
+  .card{
+    background:var(--card);
+    border-radius:14px;
+    padding:18px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.06);
+    margin-bottom:14px;
+  }
+
+  .question-num{
+    font-size:13px;
+    color:var(--muted);
+    margin-bottom:8px;
+  }
+  .question-text{
+    font-size:18px;
+    line-height:1.6;
+    margin-bottom:14px;
+  }
+
+  .btn-row{
+    display:flex;
+    gap:12px;
+    flex-direction:column;
+  }
+  @media(min-width:520px){
+    .btn-row{flex-direction:row}
+  }
+
+  button.choice{
+    flex:1;
+    padding:14px 12px;
+    font-size:17px;
+    border-radius:12px;
+    border: none;
+    background:var(--btn);
+    cursor:pointer;
+    transition:transform .12s ease, box-shadow .12s ease;
+    box-shadow:0 4px 10px rgba(0,0,0,0.04);
+  }
+  button.choice:active{transform:translateY(2px)}
+  .progress{
+    height:8px;
+    background:#f0e7e2;
+    border-radius:8px;
+    overflow:hidden;
+    margin-top:12px;
+  }
+  .progress > i{
+    display:block;
+    height:100%;
+    background:linear-gradient(90deg,#ffd7c7,#ffd0b0);
+    width:0%;
+  }
+
+  /* result */
+  .result-type{
+    font-size:20px;
+    margin-top:8px;
+  }
+  .type-name{
+    font-size:18px;
+    color:#6b5b57;
+    margin-top:4px;
+  }
+  .type-desc{
+    margin-top:12px;
+    color:var(--muted);
+    line-height:1.7;
+  }
+  .result-img{
+    width:160px;
+    height:160px;
+    object-fit:contain;
+    margin:8px auto;
+    display:block;
+  }
+
+  .small{
+    font-size:13px;
+    color:var(--muted);
+  }
+
+  .actions{
+    display:flex;
+    gap:10px;
+    margin-top:14px;
+    justify-content:center;
+    flex-wrap:wrap;
+  }
+  .actions button{
+    padding:10px 14px;
+    border-radius:10px;
+    border:none;
+    cursor:pointer;
+    background:#fff;
+    box-shadow:0 4px 10px rgba(0,0,0,0.04);
+    color:var(--text);
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🐾 MBTIキッズ診断（子ども向け 簡易公式ベース）</h1>
+      <p>やさしい言葉で、子どもでも答えやすい25問。答えはアルファベット＋日本語タイプ名で表示します。</p>
+    </header>
+
+    <div id="intro" class="card">
+      <p class="small">遊びながら答えてね。AかBを選ぶだけ！（保護者が代わりに答えてもOK）</p>
+      <div style="margin-top:12px; text-align:center;">
+        <button id="startBtn" class="choice" style="max-width:260px;">テストをはじめる</button>
+      </div>
+    </div>
+
+    <div id="quizCard" class="card" style="display:none;">
+      <div class="question-num" id="qNum">【1 / 25】</div>
+      <div class="question-text" id="qText">質問テキスト</div>
+
+      <div class="btn-row">
+        <button id="btnA" class="choice">A</button>
+        <button id="btnB" class="choice">B</button>
+      </div>
+
+      <div class="progress" aria-hidden="true" style="margin-top:16px;">
+        <i id="progressBar"></i>
+      </div>
+      <div style="margin-top:10px; font-size:13px; color:var(--muted);">
+        <span id="hintText">ヒント：子どもが行動で答えやすい言葉にしています</span>
+      </div>
+    </div>
+
+    <div id="resultCard" class="card" style="display:none; text-align:center;">
+      <img id="resultImg" class="result-img" src="" alt="キャラ">
+      <div class="result-type" id="resultType">ENFP（広報運動家）</div>
+      <div class="type-name" id="typeName">広報運動家 — アイデアの冒険家</div>
+      <div class="type-desc" id="typeDesc">ここにやさしい解説が入ります。保護者向けの説明や接し方アドバイスを表示します。</div>
+
+      <div class="actions">
+        <button id="downloadPDF">結果をPDFで保存</button>
+        <button id="restartBtn">もう一度やる</button>
+      </div>
+      <div style="margin-top:12px;">
+        <div class="small">画像は後で差し替えできます： <code>img/animal_{type}.png</code></div>
+      </div>
+    </div>
+
+  </div>
+
+<script>
+/* ========== 質問データ（25問） ========== */
+/* 各項目は：{q:"質問文", A:"選択肢A", B:"選択肢B", axis:"EI|SN|TF|JP"} */
+const questions = [
+  /* E/I 1-6 */
+  {q:"休み時間、どっちが好き？", A:"友だちとすぐ遊ぶ", B:"ひとりで好きなことをする", axis:"EI"},
+  {q:"新しい場所に行くと…", A:"わくわくして話したくなる", B:"ちょっと様子を見て静かにしたい", axis:"EI"},
+  {q:"みんなで話している時は？", A:"たくさん話す", B:"聞いていることが多い", axis:"EI"},
+  {q:"長いあいだ人と一緒にいると", A:"もっと話したくなる", B:"少し疲れることがある", axis:"EI"},
+  {q:"自分から声をかけるほう？", A:"はい、よくある", B:"あまりしない", axis:"EI"},
+  {q:"お休みの日は", A:"にぎやかな場所でも楽しい", B:"静かなところが落ち着く", axis:"EI"},
+
+  /* S/N 7-13 */
+  {q:"説明をきくとき、どっちがいい？", A:"具体的な例や実物があると助かる", B:"ざっくりどんなことかが分かれば動ける", axis:"SN"},
+  {q:"工作をするときは？", A:"説明どおりに作りたい", B:"自分でアレンジしたくなる", axis:"SN"},
+  {q:"お話を読むとき、どっち？", A:"場面をそのまま想像する", B:"先の意味や気持ちを考える", axis:"SN"},
+  {q:"勉強のときは？", A:"目の前の問題に集中する", B:"全体のつながりが気になる", axis:"SN"},
+  {q:"物を見るとき、どこに気づく？", A:"色や形などの細かいところ", B:"雰囲気や意味", axis:"SN"},
+  {q:"指示を聞くときは？", A:"今何をすればいいかが助かる", B:"どうしてそうするかが気になる", axis:"SN"},
+  {q:"新しいことを覚えるときは？", A:"練習すれば慣れる", B:"アイデアがよく思いつく", axis:"SN"},
+
+  /* T/F 14-19 */
+  {q:"トラブルが起きたら、まずどうする？", A:"どうやって解決するか考える", B:"みんなの気持ちが心配", axis:"TF"},
+  {q:"注意されるとき、あなたは？", A:"何を直せばいいかを知りたい", B:"ちょっと落ち込むことがある", axis:"TF"},
+  {q:"話し合いで大事なのは？", A:"正しいこと", B:"相手の気持ち", axis:"TF"},
+  {q:"友だちが泣いていたらどうする？", A:"原因を聞いて直す方法を考える", B:"そばにいて寄りそう", axis:"TF"},
+  {q:"ゲームで負けたら？", A:"どうして負けたか理由を知りたい", B:"みんなが楽しめたかが気になる", axis:"TF"},
+  {q:"先生に質問するときは？", A:"正確な答えを知りたい", B:"わかりやすく優しく教えてほしい", axis:"TF"},
+
+  /* J/P 20-25 */
+  {q:"宿題はどうする？", A:"早めに終わらせたい", B:"気分がのったときにやる", axis:"JP"},
+  {q:"遊ぶ予定はどうする？", A:"事前に決めたい", B:"当日考えてもOK", axis:"JP"},
+  {q:"部屋の片づけは？", A:"きれいにそろえておきたい", B:"使う順で置いても平気", axis:"JP"},
+  {q:"夏休みの宿題は？", A:"計画してやる", B:"最後のほうでがんばる", axis:"JP"},
+  {q:"遊びに行くときの時間は？", A:"時間どおりに行きたい", B:"多少ずれても平気", axis:"JP"},
+  {q:"ノートを書くときは？", A:"きれいにまとめたい", B:"とりあえず書きながら考える", axis:"JP"}
+];
+
+/* ========== 日本語タイプ名＆簡単説明 ========== */
+const typeMap = {
+  "ISTJ":["管理者","まじめで責任感がつよいタイプ。ルールや約束を大切にします。"],
+  "ISFJ":["擁護者","思いやりが深く、周りをサポートするのが得意です。"],
+  "INFJ":["提唱者","人の気持ちを深く理解し、優しく導くタイプです。"],
+  "INTJ":["建築家","未来を計画する力があり、戦略的に動きます。"],
+  "ISTP":["巨匠","観察力と手先の器用さを活かして実際に作り上げます。"],
+  "ISFP":["冒険家","感性が豊かで、ものづくりや表現が得意です。"],
+  "INFP":["仲介者","内面が深く、優しい理想を大事にします。"],
+  "INTP":["論理学者","問題を分析するのが得意で、好奇心が強いです。"],
+  "ESTP":["起業家","行動力があり、瞬発力でチャンスを掴みます。"],
+  "ESFP":["広報運動家","周りを楽しませるのが上手で明るいです。"],
+  "ENFP":["運動家","アイデア豊富で、人を巻き込む力があります。"],
+  "ENTP":["討論者","発想が豊かで、新しいことを試すのが得意です。"],
+  "ESTJ":["幹部","実務能力が高く、物事を整理して進めます。"],
+  "ESFJ":["領事","他人に配慮し、チームをまとめるのが得意です。"],
+  "ENFJ":["主人公","人を支え引き上げる力があり、頼られます。"],
+  "ENTJ":["指揮官","決断力と統率力でチームを導きます。"]
+};
+
+/* ========== 状態 ========== */
+let answers = []; // 'A' or 'B'
+let currentIndex = 0;
+
+/* ========== UI要素 ========== */
+const startBtn = document.getElementById('startBtn');
+const quizCard = document.getElementById('quizCard');
+const intro = document.getElementById('intro');
+const qNum = document.getElementById('qNum');
+const qText = document.getElementById('qText');
+const btnA = document.getElementById('btnA');
+const btnB = document.getElementById('btnB');
+const progressBar = document.getElementById('progressBar');
+
+const resultCard = document.getElementById('resultCard');
+const resultTypeEl = document.getElementById('resultType');
+const typeNameEl = document.getElementById('typeName');
+const typeDescEl = document.getElementById('typeDesc');
+const resultImg = document.getElementById('resultImg');
+const restartBtn = document.getElementById('restartBtn');
+const downloadPDFBtn = document.getElementById('downloadPDF');
+
+/* ========== イベント ========== */
+startBtn.addEventListener('click', () => {
+  intro.style.display = 'none';
+  quizCard.style.display = 'block';
+  currentIndex = 0;
+  answers = [];
+  showQuestion();
+});
+btnA.addEventListener('click', ()=> choose('A'));
+btnB.addEventListener('click', ()=> choose('B'));
+restartBtn.addEventListener('click', ()=> location.reload());
+downloadPDFBtn.addEventListener('click', ()=> exportPDF());
+
+function showQuestion(){
+  const q = questions[currentIndex];
+  qNum.innerText = `【${currentIndex+1} / ${questions.length}】`;
+  qText.innerText = q.q;
+  btnA.innerText = 'A. ' + q.A;
+  btnB.innerText = 'B. ' + q.B;
+  // progress
+  const pct = Math.round((currentIndex / questions.length) * 100);
+  progressBar.style.width = pct + '%';
+}
+
+function choose(letter){
+  answers.push(letter);
+  currentIndex++;
+  if(currentIndex >= questions.length){
+    quizCard.style.display = 'none';
+    showResult();
+  } else {
+    showQuestion();
+  }
+}
+
+/* ========== 判定ロジック ========== */
+/* tie-breaker を子どもに寄せた補正（I/N/F/P）を採用 */
+function computeMBTI(){
+  let counts = {EI:{A:0,B:0}, SN:{A:0,B:0}, TF:{A:0,B:0}, JP:{A:0,B:0}};
+  for(let i=0;i<questions.length;i++){
+    const axis = questions[i].axis;
+    const ans = answers[i];
+    if(ans === 'A') counts[axis].A++;
+    else counts[axis].B++;
+  }
+  // For each axis: A => left-letter, B => right-letter (mapping below)
+  // mapping: EI: A->E, B->I ; SN: A->S, B->N ; TF: A->T, B->F ; JP: A->J, B->P
+  const map = {EI:['E','I'], SN:['S','N'], TF:['T','F'], JP:['J','P']};
+  // Tie-breaker defaults
+  const tieDefault = {EI:'I', SN:'N', TF:'F', JP:'P'};
+
+  let result = "";
+  for(const axis of ['EI','SN','TF','JP']){
+    const a = counts[axis].A;
+    const b = counts[axis].B;
+    let letter;
+    if(a > b) letter = map[axis][0];
+    else if(b > a) letter = map[axis][1];
+    else letter = tieDefault[axis]; // tie
+    result += letter;
+  }
+
+  return {mbti:result, counts};
+}
+
+/* ========== 結果表示 ========== */
+function showResult(){
+  const {mbti, counts} = computeMBTI();
+  const jp = typeMap[mbti] ? typeMap[mbti][0] : "ユニークタイプ";
+  const desc = typeMap[mbti] ? typeMap[mbti][1] : "詳しい説明は後で作成します。";
+  resultTypeEl.innerText = `${mbti}（${jp}）`;
+  typeNameEl.innerText = jp + " — " + desc;
+  typeDescEl.innerText = generateDetailedText(mbti, counts);
+  // set image (placeholder path)
+  const imgPath = `img/animal_${mbti.toLowerCase()}.png`;
+  resultImg.src = imgPath;
+  resultImg.alt = `${mbti}キャラクター`;
+
+  resultCard.style.display = 'block';
+  progressBar.style.width = '100%';
+}
+
+/* ここで表示する文章は、後でPDF用の詳細文に置き換え可能 */
+function generateDetailedText(mbti, counts){
+  // Build a friendly paragraph combining axis info
+  const ei = counts.EI.A >= counts.EI.B ? '外向 (E)寄り' : '内向 (I)寄り';
+  const sn = counts.SN.A >= counts.SN.B ? '感覚 (S)寄り' : '直感 (N)寄り';
+  const tf = counts.TF.A >= counts.TF.B ? '思考 (T)寄り' : '感情 (F)寄り';
+  const jp = counts.JP.A >= counts.JP.B ? '判断 (J)寄り' : '知覚 (P)寄り';
+
+  const lines = [];
+  lines.push(`あなたのタイプは ${mbti} です。(${ei}・${sn}・${tf}・${jp})`);
+  lines.push(typeMap[mbti] ? `${typeMap[mbti][0]}：${typeMap[mbti][1]}` : "");
+  lines.push("こども向けにやさしく伝えると、◯◯が得意で、△△に気をつけるともっと伸びます。");
+  lines.push("保護者向け：接し方のポイントは「子どものペースを尊重すること」と「成功体験を増やすこと」です。");
+  return lines.join("\n\n");
+}
+
+/* ========== PDF出力（簡易） ========== */
+async function exportPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'a4'});
+  const title = document.getElementById('resultType').innerText;
+  const body = document.getElementById('typeDesc').innerText;
+  // Page 1: Summary (child-friendly at top)
+  doc.setFontSize(18);
+  doc.text("MBTIキッズ診断結果", 40, 60);
+  doc.setFontSize(14);
+  doc.text(title, 40, 90);
+  doc.setFontSize(11);
+  // add body text (wrap)
+  const split = doc.splitTextToSize(body, 500);
+  doc.text(split, 40, 120);
+
+  // Try to add image if exists
+  const imgEl = document.getElementById('resultImg');
+  if(imgEl && imgEl.src){
+    try{
+      // draw image if accessible
+      doc.addImage(imgEl, 'PNG', 420, 40, 140, 140);
+    }catch(e){
+      // ignore if cross-origin or not found
+    }
+  }
+
+  // Page 2: Detailed (placeholder)
+  doc.addPage();
+  doc.setFontSize(14);
+  doc.text("詳しい診断（大人向け）", 40, 60);
+  doc.setFontSize(11);
+  doc.text("ここにMBTI・血液型・星座・干支などを組み合わせた詳細な診断文を入れられます。", 40, 90);
+
+  // Page 3: 接し方アドバイス（簡潔）
+  doc.addPage();
+  doc.setFontSize(14);
+  doc.text("接し方アドバイス（ポイント）", 40, 60);
+  doc.setFontSize(11);
+  doc.text("・子どもの強みを認める\n・短いルールで繰り返す\n・成功体験を褒める", 40, 90);
+
+  doc.save(`MBTI_${title.replace(/\s+/g,'_')}.pdf`);
+}
+
+/* ========== 初期表示のヒントを入れておく ========== */
+document.addEventListener('DOMContentLoaded', ()=> {
+  // nothing for now
+});
+</script>
+</body>
+</html>
